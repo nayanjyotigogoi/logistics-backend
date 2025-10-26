@@ -1,0 +1,487 @@
+================================================================================
+  HOW TO AUTO-GENERATE OPENAPI DOCUMENTATION (NO MANUAL YAML WRITING!)
+================================================================================
+
+📌 IMPORTANT: You DON'T need to write any YAML files manually!
+   NestJS automatically generates the entire OpenAPI spec from your code.
+
+================================================================================
+🎯 HOW IT WORKS
+================================================================================
+
+NestJS reads your DECORATORS in controllers and DTOs and auto-generates 
+the entire OpenAPI specification (JSON/YAML) automatically.
+
+No manual YAML writing needed!
+
+================================================================================
+📝 EXAMPLE 1: CONTROLLER WITH AUTO-GENERATION
+================================================================================
+
+File: src/modules/jobs/jobs.controller.ts
+
+import { Controller, Get, Post, Body, Param, Query } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiBody, ApiQuery } from '@nestjs/swagger';
+import { JobsService } from './jobs.service';
+import { CreateJobDto } from './dto/create-job.dto';
+
+@ApiTags('Jobs')  // ← Creates "Jobs" section in Swagger docs
+@Controller('master/jobs')
+export class JobsController {
+  constructor(private readonly service: JobsService) {}
+
+  @Post()
+  @ApiOperation({ 
+    operationId: 'createJob',    // ← Function name in generated client
+    summary: 'Create job'         // ← Description shown in docs
+  })
+  @ApiBody({ type: CreateJobDto })  // ← Auto-generates request schema
+  create(@Body() body: CreateJobDto) {
+    return this.service.create(body);
+  }
+
+  @Get()
+  @ApiOperation({ 
+    operationId: 'listJobs', 
+    summary: 'List jobs with pagination' 
+  })
+  @ApiQuery({ 
+    name: 'page', 
+    required: false, 
+    type: Number,
+    description: 'Page number (default: 1)' 
+  })
+  @ApiQuery({ 
+    name: 'limit', 
+    required: false, 
+    type: Number,
+    description: 'Items per page (default: 10)' 
+  })
+  list(@Query() query: any) {
+    return this.service.findAll(query);
+  }
+
+  @Get(':id')
+  @ApiOperation({ 
+    operationId: 'getJobById', 
+    summary: 'Get job by ID' 
+  })
+  getById(@Param('id') id: string) {
+    return this.service.findById(id);
+  }
+}
+
+RESULT: NestJS automatically generates OpenAPI JSON with all these endpoints!
+
+================================================================================
+📝 EXAMPLE 2: DTO WITH AUTO-GENERATION
+================================================================================
+
+File: src/modules/jobs/dto/create-job.dto.ts
+
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsString, IsOptional, IsInt, IsDate } from 'class-validator';
+
+export class CreateJobDto {
+  @ApiProperty({
+    description: 'Unique job number',
+    example: 'JOB-202410231710'
+  })  // ← Auto-generates schema with description and example
+  @IsString()
+  job_number: string;
+
+  @ApiPropertyOptional({
+    description: 'Job date',
+    example: '2024-10-23T10:30:00Z',
+    type: Date
+  })  // ← Optional field, auto-generates as nullable
+  @IsOptional()
+  @IsDate()
+  job_date?: Date;
+
+  @ApiProperty({
+    description: 'Shipper party ID',
+    example: 123,
+    type: Number
+  })
+  @IsInt()
+  shipper_id: number;
+
+  @ApiPropertyOptional({
+    description: 'Job description',
+    example: 'Export shipment to USA'
+  })
+  @IsOptional()
+  @IsString()
+  description?: string;
+}
+
+RESULT: NestJS automatically generates complete JSON schema for this DTO!
+
+================================================================================
+📝 EXAMPLE 3: RESPONSE DTO
+================================================================================
+
+File: src/modules/jobs/dto/job-response.dto.ts
+
+import { ApiProperty } from '@nestjs/swagger';
+
+export class JobResponseDto {
+  @ApiProperty({ example: 'uuid-123-456' })
+  job_id: string;
+
+  @ApiProperty({ example: 'JOB-202410231710' })
+  job_number: string;
+
+  @ApiProperty({ example: 'pending' })
+  status: string;
+
+  @ApiProperty({ example: '2024-10-23T10:30:00Z' })
+  created_date: Date;
+}
+
+// Use in controller:
+@Get(':id')
+@ApiOperation({ operationId: 'getJobById' })
+@ApiResponse({ 
+  status: 200, 
+  description: 'Job retrieved successfully',
+  type: JobResponseDto  // ← Auto-generates response schema
+})
+getById(@Param('id') id: string) {
+  return this.service.findById(id);
+}
+
+================================================================================
+🚀 METHOD 1: GENERATE FROM RUNNING BACKEND (EASIEST)
+================================================================================
+
+Step 1: Start your backend
+------------------------
+cd logistics-backend
+npm run start:dev
+
+Step 2: Download auto-generated JSON
+----------------------------------
+Option A - Browser:
+   Open: http://localhost:3000/api/docs-json
+   Save the JSON
+
+Option B - Command line:
+   curl http://localhost:3000/api/docs-json > openapi.json
+
+Option C - Copy to frontend:
+   curl http://localhost:3000/api/docs-json > ../logistics-frontend/api-docs/openapi.json
+
+Step 3: View interactive documentation
+-------------------------------------
+   Open: http://localhost:3000/api/docs
+   
+   Features:
+   ✓ Try all endpoints in browser
+   ✓ Auto-authentication (login once, works everywhere)
+   ✓ See request/response examples
+   ✓ Download JSON/YAML
+
+================================================================================
+🚀 METHOD 2: USING EXPORT SCRIPT (AUTOMATED)
+================================================================================
+
+Step 1: Build and export
+----------------------
+cd logistics-backend
+npm run swagger:export
+
+This automatically:
+✓ Builds your backend
+✓ Generates openapi.json in backend folder
+✓ Generates openapi.yaml in backend folder
+✓ Copies JSON to logistics-frontend/api-docs/openapi.json
+✓ Shows summary of all endpoints
+
+Output Example:
+--------------
+🚀 Starting OpenAPI export...
+
+✅ JSON generated: openapi.json
+✅ YAML generated: openapi.yaml
+✅ Copied to frontend: ../logistics-frontend/api-docs/openapi.json
+
+📊 API Summary:
+   Total endpoints: 45
+   Tags: 14
+   Schemas: 38
+
+🎯 Next Steps:
+   1. Start backend: npm run start:dev
+   2. View Swagger UI: http://localhost:3000/api/docs
+   3. Download JSON: http://localhost:3000/api/docs-json
+
+================================================================================
+📋 WHAT GETS AUTO-GENERATED
+================================================================================
+
+From your decorators, NestJS automatically generates:
+
+1. ALL ENDPOINTS
+----------------
+{
+  "paths": {
+    "/api/v1/master/jobs": {
+      "post": {
+        "operationId": "createJob",
+        "summary": "Create job",
+        "tags": ["Jobs"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateJobDto" }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Job created successfully" }
+        }
+      },
+      "get": {
+        "operationId": "listJobs",
+        "summary": "List jobs",
+        "tags": ["Jobs"],
+        "parameters": [
+          { "name": "page", "in": "query", "schema": { "type": "number" } },
+          { "name": "limit", "in": "query", "schema": { "type": "number" } }
+        ]
+      }
+    }
+  }
+}
+
+2. ALL SCHEMAS (DTOs)
+--------------------
+{
+  "components": {
+    "schemas": {
+      "CreateJobDto": {
+        "type": "object",
+        "properties": {
+          "job_number": {
+            "type": "string",
+            "description": "Unique job number",
+            "example": "JOB-202410231710"
+          },
+          "job_date": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Job date",
+            "example": "2024-10-23T10:30:00Z"
+          },
+          "shipper_id": {
+            "type": "number",
+            "description": "Shipper party ID",
+            "example": 123
+          }
+        },
+        "required": ["job_number", "shipper_id"]
+      }
+    }
+  }
+}
+
+3. AUTHENTICATION
+-----------------
+{
+  "components": {
+    "securitySchemes": {
+      "JWT-auth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Enter JWT token"
+      }
+    }
+  },
+  "security": [{ "JWT-auth": [] }]
+}
+
+4. TAGS (GROUPING)
+------------------
+{
+  "tags": [
+    { "name": "Jobs", "description": "Job management endpoints" },
+    { "name": "House AWBs", "description": "House air waybills management" },
+    { "name": "Master AWBs", "description": "Master air waybills management" }
+  ]
+}
+
+================================================================================
+🎨 DECORATORS YOU NEED (ALREADY IN YOUR CODE!)
+================================================================================
+
+Controller Decorators:
+---------------------
+@ApiTags('Jobs')                    ← Groups endpoints in documentation
+@ApiOperation({ ... })              ← Describes what endpoint does
+@ApiBody({ type: CreateJobDto })    ← Defines request body schema
+@ApiQuery({ name: 'page', ... })    ← Defines query parameters
+@ApiParam({ name: 'id', ... })      ← Defines path parameters
+@ApiResponse({ status: 200, ... })  ← Defines response format
+@ApiBearerAuth('JWT-auth')          ← Marks as requiring authentication
+
+DTO Decorators:
+--------------
+@ApiProperty({ ... })               ← Required field
+@ApiPropertyOptional({ ... })       ← Optional field
+
+Examples:
+--------
+@ApiProperty({
+  description: 'Field description',
+  example: 'Example value',
+  type: String,
+  required: true
+})
+
+@ApiPropertyOptional({
+  description: 'Optional field',
+  example: 'Default value',
+  type: Number,
+  default: 0
+})
+
+================================================================================
+🔄 COMPLETE WORKFLOW
+================================================================================
+
+1. WRITE CODE (You already have this!)
+   ------------------------------------
+   @ApiTags('Jobs')
+   @Controller('master/jobs')
+   export class JobsController {
+     @Post()
+     @ApiOperation({ operationId: 'createJob' })
+     @ApiBody({ type: CreateJobDto })
+     create(@Body() body: CreateJobDto) { ... }
+   }
+
+2. EXPORT OPENAPI SPEC
+   -------------------
+   cd logistics-backend
+   npm run swagger:export
+
+3. GENERATE FRONTEND CLIENT
+   -------------------------
+   cd logistics-frontend
+   npx openapi-typescript-codegen \
+     --input api-docs/openapi.json \
+     --output src/api/generated \
+     --client axios
+
+4. USE IN FRONTEND
+   ---------------
+   import { JobsService } from '@/api/generated';
+   
+   const job = await JobsService.createJob({
+     job_number: 'JOB-123',
+     shipper_id: 456
+   });
+
+================================================================================
+✨ BENEFITS OF AUTO-GENERATION
+================================================================================
+
+✓ NO MANUAL YAML WRITING - Everything from code decorators
+✓ ALWAYS UP-TO-DATE - Regenerate anytime code changes
+✓ TYPE-SAFE - DTOs ensure correct types
+✓ INTERACTIVE DOCS - Test endpoints in browser
+✓ CLIENT GENERATION - Auto-generate TypeScript/JavaScript clients
+✓ VALIDATION - Class-validator decorators create schema validation
+✓ EXAMPLES - @ApiProperty examples show in docs
+✓ DESCRIPTIONS - All descriptions auto-included
+
+================================================================================
+🛠️ AVAILABLE COMMANDS
+================================================================================
+
+# Start backend with live docs
+npm run start:dev
+→ Docs: http://localhost:3000/api/docs
+→ JSON: http://localhost:3000/api/docs-json
+
+# Export OpenAPI files
+npm run swagger:export
+→ Creates: openapi.json, openapi.yaml
+→ Copies to: ../logistics-frontend/api-docs/openapi.json
+
+# Generate YAML only
+npm run swagger:generate
+
+# Generate TypeScript client (from backend folder)
+npm run client:generate
+
+================================================================================
+📚 YOUR CURRENT API STRUCTURE (AUTO-DOCUMENTED)
+================================================================================
+
+Authentication:
+  POST /api/v1/auth/login
+  POST /api/v1/auth/register
+
+Jobs:
+  POST /api/v1/master/jobs
+  GET  /api/v1/master/jobs
+  GET  /api/v1/master/jobs/:id
+  GET  /api/v1/master/jobs/search
+
+House AWBs:
+  POST /api/v1/master/house-awbs
+  GET  /api/v1/master/house-awbs
+  GET  /api/v1/master/house-awbs/:id
+  GET  /api/v1/master/house-awbs/search
+
+Master AWBs:
+  POST /api/v1/master/master-awbs
+  GET  /api/v1/master/master-awbs
+  GET  /api/v1/master/master-awbs/:id
+  GET  /api/v1/master/master-awbs/search
+
+Master Data:
+  /api/v1/master/countries
+  /api/v1/master/cities
+  /api/v1/master/ports-airports
+  /api/v1/master/carriers
+  /api/v1/master/commodities
+  /api/v1/master/parties
+  /api/v1/master/items
+  /api/v1/master/cost-centers
+  /api/v1/master/financial-transactions
+
+Users:
+  GET /api/v1/users
+  GET /api/v1/users/:id
+
+ALL AUTOMATICALLY DOCUMENTED! 🎉
+
+================================================================================
+💡 QUICK REFERENCE
+================================================================================
+
+Get JSON:           http://localhost:3000/api/docs-json
+View Docs:          http://localhost:3000/api/docs
+Export Files:       npm run swagger:export
+Generate Client:    See OPENAPI_GUIDE.md
+
+NO MANUAL YAML WRITING NEEDED! 
+Everything is auto-generated from your code decorators! 🚀
+
+================================================================================
+📖 MORE EXAMPLES IN:
+================================================================================
+
+- logistics-backend/OPENAPI_GUIDE.md (Complete guide)
+- logistics-backend/src/modules/jobs/jobs.controller.ts (Real example)
+- logistics-backend/src/modules/jobs/dto/create-job.dto.ts (Real DTO example)
+
+================================================================================
+END OF GUIDE
+================================================================================
+
